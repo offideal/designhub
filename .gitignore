@@ -15,9 +15,6 @@ build/
 .env.test.local
 .env.production.local
 
-# prisma
-prisma/migrations/
-
 # misc
 .DS_Store
 *.pem
