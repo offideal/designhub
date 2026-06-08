@@ -1,5 +1,5 @@
-// DesignHub - Prisma Schema
-// Phase 2: full schema — all enums, models and relations
+// DesignHub — Prisma Schema
+// Phase 2: complete MVP schema
 
 generator client {
   provider = "prisma-client-js"
@@ -57,8 +57,11 @@ enum CommentTargetType {
   PROJECT
   TASK
   FILE
+  /// Annotated position on a PDF page — targetData carries { page, x, y }
   PDF_POSITION
+  /// IFC element annotation — targetData carries { globalId, elementType }
   IFC_ELEMENT
+  /// Saved 3-D model view — targetData carries { cameraState, viewName }
   MODEL_VIEW
 }
 
@@ -99,7 +102,7 @@ enum FileStatus {
   ARCHIVED
 }
 
-enum ShareLinkTargetType {
+enum ShareTargetType {
   PROJECT
   TASK
   FILE
@@ -108,7 +111,7 @@ enum ShareLinkTargetType {
   MODEL_VIEW
 }
 
-enum ShareLinkPermission {
+enum SharePermission {
   VIEW
   COMMENT
   RESPOND
@@ -126,7 +129,7 @@ enum DecisionStatus {
 // ─────────────────────────────────────────────
 
 model User {
-  id        String   @id @default(cuid())
+  id        String   @id @default(uuid())
   email     String   @unique
   name      String
   role      UserRole @default(READ_ONLY)
@@ -154,8 +157,8 @@ model User {
 // ─────────────────────────────────────────────
 
 model Discipline {
-  id          String  @id @default(cuid())
-  /// ASCII-safe code used as the DB key.  "SAH" stored; displayed as "SÄH".
+  id          String  @id @default(uuid())
+  /// ASCII-safe code used as the DB key — e.g. "SAH" stored, displayed as "SÄH".
   code        String  @unique
   /// Human-readable display code, may contain non-ASCII chars (e.g. "SÄH").
   displayCode String
@@ -176,7 +179,7 @@ model Discipline {
 // ─────────────────────────────────────────────
 
 model Project {
-  id                String        @id @default(cuid())
+  id                String        @id @default(uuid())
   /// Human-readable project number, unique across all projects.
   projectNumber     String        @unique
   name              String
@@ -185,7 +188,7 @@ model Project {
   buildingType      String?
   status            ProjectStatus @default(DRAFT)
   responsibleUserId String?
-  /// Google Drive root folder ID — INTERNAL ONLY, never sent to external users.
+  /// Google Drive root folder ID — INTERNAL ONLY, never expose to external users.
   driveRootFolderId String?
   startDate         DateTime?
   targetDate        DateTime?
@@ -196,7 +199,7 @@ model Project {
   responsibleUser User?               @relation("ProjectManager", fields: [responsibleUserId], references: [id])
   disciplines     ProjectDiscipline[]
   tasks           Task[]
-  files           ProjectFile[]
+  files           File[]
   decisions       Decision[]
   shareLinks      ShareLink[]
   auditLogs       AuditLog[]
@@ -209,10 +212,10 @@ model Project {
 // ─────────────────────────────────────────────
 
 model ProjectDiscipline {
-  id           String   @id @default(cuid())
+  id           String   @id @default(uuid())
   projectId    String
   disciplineId String
-  /// Responsible designer for this discipline in this specific project.
+  /// Responsible designer for this discipline within this project.
   designerId   String?
   notes        String?
   createdAt    DateTime @default(now())
@@ -227,11 +230,74 @@ model ProjectDiscipline {
 }
 
 // ─────────────────────────────────────────────
+// FILE  (metadata only — binary lives in Google Drive)
+// ─────────────────────────────────────────────
+
+model File {
+  id               String     @id @default(uuid())
+  projectId        String
+  disciplineId     String?
+  name             String
+  description      String?
+  fileType         FileType   @default(OTHER)
+  status           FileStatus @default(DRAFT)
+  /// Google Drive file ID — INTERNAL ONLY, never expose to external users.
+  driveFileId      String?
+  /// Google Drive view URL — may be shared with clients where appropriate.
+  driveViewUrl     String?
+  /// UUID of the currently active FileVersion record.
+  currentVersionId String?
+  visibility       Visibility @default(INTERNAL)
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  // Relations
+  project    Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  versions   FileVersion[]
+  comments   Comment[]
+  tasks      Task[]        @relation("TaskLinkedFile")
+  shareLinks ShareLink[]
+
+  @@index([projectId])
+  @@map("files")
+}
+
+// ─────────────────────────────────────────────
+// FILE VERSION
+// ─────────────────────────────────────────────
+
+model FileVersion {
+  id            String   @id @default(uuid())
+  fileId        String
+  /// Monotonically increasing integer per file: 1, 2, 3 …
+  versionNumber Int
+  /// Human label, e.g. "Rev A", "Issued for construction"
+  label         String?
+  /// Drive ID for this specific version — INTERNAL ONLY.
+  driveFileId   String?
+  /// Drive view URL for this version — may be shared with clients.
+  driveViewUrl  String?
+  /// File size in bytes.
+  fileSize      Int?
+  notes         String?
+  uploadedAt    DateTime @default(now())
+
+  // Relations
+  file     File      @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  comments Comment[]
+  tasks    Task[]    @relation("TaskLinkedVersion")
+
+  @@unique([fileId, versionNumber])
+  @@index([fileId])
+  @@map("file_versions")
+}
+
+// ─────────────────────────────────────────────
 // TASK
 // ─────────────────────────────────────────────
 
 model Task {
-  id                  String       @id @default(cuid())
+  id                  String       @id @default(uuid())
   projectId           String
   /// Optional: narrows the task to a specific discipline.
   disciplineId        String?
@@ -253,7 +319,7 @@ model Task {
   project       Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
   assignedUser  User?        @relation("TaskAssignee", fields: [assignedUserId], references: [id])
   createdBy     User         @relation("TaskCreator", fields: [createdByUserId], references: [id])
-  linkedFile    ProjectFile? @relation("TaskLinkedFile", fields: [linkedFileId], references: [id])
+  linkedFile    File?        @relation("TaskLinkedFile", fields: [linkedFileId], references: [id])
   linkedVersion FileVersion? @relation("TaskLinkedVersion", fields: [linkedFileVersionId], references: [id])
   comments      Comment[]
   shareLinks    ShareLink[]
@@ -269,17 +335,20 @@ model Task {
 // ─────────────────────────────────────────────
 
 model Comment {
-  id            String            @id @default(cuid())
+  id            String            @id @default(uuid())
   projectId     String?
   fileId        String?
   fileVersionId String?
   taskId        String?
   authorId      String
-  /// null = top-level thread starter; non-null = reply to parentId.
+  /// null = top-level thread starter; non-null = reply.
   parentId      String?
   text          String
   targetType    CommentTargetType @default(GENERAL)
   /// Structured payload for PDF coords, IFC element IDs, model view state etc.
+  /// PDF_POSITION:  { page: number, x: number, y: number }
+  /// IFC_ELEMENT:   { globalId: string, elementType: string }
+  /// MODEL_VIEW:    { cameraState: object, viewName: string }
   targetData    Json?
   status        CommentStatus     @default(OPEN)
   visibility    Visibility        @default(INTERNAL)
@@ -289,7 +358,7 @@ model Comment {
   // Relations
   author      User         @relation(fields: [authorId], references: [id])
   task        Task?        @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  file        ProjectFile? @relation(fields: [fileId], references: [id])
+  file        File?        @relation(fields: [fileId], references: [id])
   fileVersion FileVersion? @relation(fields: [fileVersionId], references: [id])
   parent      Comment?     @relation("CommentThread", fields: [parentId], references: [id])
   replies     Comment[]    @relation("CommentThread")
@@ -302,74 +371,11 @@ model Comment {
 }
 
 // ─────────────────────────────────────────────
-// PROJECT FILE  (metadata only — file lives in Google Drive)
-// ─────────────────────────────────────────────
-
-model ProjectFile {
-  id               String     @id @default(cuid())
-  projectId        String
-  disciplineId     String?
-  name             String
-  description      String?
-  fileType         FileType   @default(OTHER)
-  status           FileStatus @default(DRAFT)
-  /// Google Drive file ID — INTERNAL ONLY, never sent to external users.
-  driveFileId      String?
-  /// Google Drive view URL — may be shared with clients where appropriate.
-  driveViewUrl     String?
-  /// cuid of the currently active FileVersion record.
-  currentVersionId String?
-  visibility       Visibility @default(INTERNAL)
-  createdAt        DateTime   @default(now())
-  updatedAt        DateTime   @updatedAt
-
-  // Relations
-  project    Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  versions   FileVersion[]
-  comments   Comment[]
-  tasks      Task[]        @relation("TaskLinkedFile")
-  shareLinks ShareLink[]
-
-  @@index([projectId])
-  @@map("project_files")
-}
-
-// ─────────────────────────────────────────────
-// FILE VERSION
-// ─────────────────────────────────────────────
-
-model FileVersion {
-  id            String   @id @default(cuid())
-  fileId        String
-  /// Monotonically increasing integer per file: 1, 2, 3 …
-  versionNumber Int
-  /// Human label, e.g. "Rev A", "Issued for construction"
-  label         String?
-  /// Drive ID for this specific version — INTERNAL ONLY.
-  driveFileId   String?
-  /// Drive view URL for this version — may be shared.
-  driveViewUrl  String?
-  /// File size in bytes.
-  fileSize      Int?
-  notes         String?
-  uploadedAt    DateTime @default(now())
-
-  // Relations
-  file     ProjectFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
-  comments Comment[]
-  tasks    Task[]      @relation("TaskLinkedVersion")
-
-  @@unique([fileId, versionNumber])
-  @@index([fileId])
-  @@map("file_versions")
-}
-
-// ─────────────────────────────────────────────
 // DECISION
 // ─────────────────────────────────────────────
 
 model Decision {
-  id           String         @id @default(cuid())
+  id           String         @id @default(uuid())
   projectId    String
   title        String
   description  String?
@@ -399,11 +405,11 @@ model Decision {
 // ─────────────────────────────────────────────
 
 model ShareLink {
-  id         String              @id @default(cuid())
-  /// URL token — random cuid, indexed for fast lookup.
-  token      String              @unique @default(cuid())
-  targetType ShareLinkTargetType
-  permission ShareLinkPermission @default(VIEW)
+  id         String          @id @default(uuid())
+  /// URL token — random UUID, indexed for fast lookup.
+  token      String          @unique @default(uuid())
+  targetType ShareTargetType
+  permission SharePermission @default(VIEW)
 
   // Exactly one of these will be non-null, matching targetType.
   projectId  String?
@@ -427,12 +433,12 @@ model ShareLink {
   updatedAt DateTime @updatedAt
 
   // Relations
-  createdBy User         @relation("ShareLinkCreator", fields: [createdById], references: [id])
-  project   Project?     @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  task      Task?        @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  file      ProjectFile? @relation(fields: [fileId], references: [id], onDelete: Cascade)
-  comment   Comment?     @relation(fields: [commentId], references: [id], onDelete: Cascade)
-  decision  Decision?    @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+  createdBy User      @relation("ShareLinkCreator", fields: [createdById], references: [id])
+  project   Project?  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  task      Task?     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  file      File?     @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  comment   Comment?  @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  decision  Decision? @relation(fields: [decisionId], references: [id], onDelete: Cascade)
 
   @@index([token])
   @@index([taskId])
@@ -445,13 +451,13 @@ model ShareLink {
 // ─────────────────────────────────────────────
 
 model AuditLog {
-  id         String   @id @default(cuid())
+  id         String   @id @default(uuid())
   /// null = system action or unauthenticated share-link visitor.
   userId     String?
   projectId  String?
-  /// Dot-namespaced action string, e.g. "task.created", "share_link.viewed".
+  /// Dot-namespaced action, e.g. "task.created", "share_link.viewed".
   action     String
-  /// PascalCase model name, e.g. "Task", "ProjectFile", "Decision".
+  /// PascalCase model name, e.g. "Task", "File", "Decision".
   targetType String
   targetId   String?
   /// Freeform JSON: before/after field values, extra context.
