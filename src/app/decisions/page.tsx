@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { Plus, Clock } from "lucide-react";
+import { Clock } from "lucide-react";
 import { Topbar } from "@/components/layout/topbar";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SearchFilterBar } from "@/components/ui/search-filter-bar";
@@ -14,6 +13,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { getDecisions } from "@/lib/db/decisions";
+import { getProjects } from "@/lib/db/projects";
+import { DecisionFormDialog } from "@/components/decisions/decision-form-dialog";
+import { DeleteConfirmDialog } from "@/components/common/delete-confirm-dialog";
+import { deleteDecision } from "@/lib/actions/decisions";
 import { DecisionStatus } from "@prisma/client";
 
 export const metadata: Metadata = { title: "Decisions" };
@@ -42,9 +45,10 @@ export default async function DecisionsPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const statusFilter = params.status as DecisionStatus | undefined;
 
-  const decisions = await getDecisions({
-    status: statusFilter || undefined,
-  });
+  const [decisions, projects] = await Promise.all([
+    getDecisions({ status: statusFilter || undefined }),
+    getProjects({ limit: 200 }),
+  ]);
 
   const now = new Date();
 
@@ -52,12 +56,7 @@ export default async function DecisionsPage({ searchParams }: PageProps) {
     <>
       <Topbar
         title="Decisions"
-        actions={
-          <Button size="sm" disabled>
-            <Plus className="h-4 w-4" />
-            New Decision
-          </Button>
-        }
+        actions={<DecisionFormDialog projects={projects} />}
       />
 
       <div className="flex flex-1 flex-col overflow-hidden">
@@ -99,6 +98,7 @@ export default async function DecisionsPage({ searchParams }: PageProps) {
                     <TableHead>Created by</TableHead>
                     <TableHead>Due date</TableHead>
                     <TableHead>Resolved</TableHead>
+                    <TableHead />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -144,14 +144,11 @@ export default async function DecisionsPage({ searchParams }: PageProps) {
                               {isOverdue && (
                                 <Clock className="h-3 w-3 shrink-0" />
                               )}
-                              {new Date(d.dueDate).toLocaleDateString(
-                                "en-GB",
-                                {
-                                  day: "numeric",
-                                  month: "short",
-                                  year: "numeric",
-                                },
-                              )}
+                              {new Date(d.dueDate).toLocaleDateString("en-GB", {
+                                day: "numeric",
+                                month: "short",
+                                year: "numeric",
+                              })}
                             </span>
                           ) : (
                             <span className="text-muted-foreground">—</span>
@@ -168,6 +165,22 @@ export default async function DecisionsPage({ searchParams }: PageProps) {
                                 },
                               )
                             : "—"}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center justify-end gap-1">
+                            <DecisionFormDialog
+                              projects={projects}
+                              decision={d}
+                            />
+                            <DeleteConfirmDialog
+                              title="Delete decision"
+                              description={`Delete "${d.title}"? This cannot be undone.`}
+                              onDelete={async () => {
+                                "use server";
+                                await deleteDecision(d.id);
+                              }}
+                            />
+                          </div>
                         </TableCell>
                       </TableRow>
                     );

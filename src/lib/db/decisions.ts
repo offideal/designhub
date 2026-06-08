@@ -31,6 +31,7 @@ export async function getDecisions(options: GetDecisionsOptions = {}) {
       title: true,
       description: true,
       status: true,
+      decisionText: true,
       dueDate: true,
       resolvedAt: true,
       createdAt: true,

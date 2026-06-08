@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { Plus, AlertTriangle } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { Topbar } from "@/components/layout/topbar";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SearchFilterBar } from "@/components/ui/search-filter-bar";
@@ -14,6 +13,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { getTasks } from "@/lib/db/tasks";
+import { getProjects } from "@/lib/db/projects";
+import { getSelectableUsers } from "@/lib/dev-user";
+import { TaskFormDialog } from "@/components/tasks/task-form-dialog";
+import { DeleteConfirmDialog } from "@/components/common/delete-confirm-dialog";
+import { deleteTask } from "@/lib/actions/tasks";
 import { TaskStatus, TaskPriority } from "@prisma/client";
 
 export const metadata: Metadata = { title: "Tasks" };
@@ -86,11 +90,15 @@ export default async function TasksPage({ searchParams }: PageProps) {
   const priorityFilter = params.priority as TaskPriority | undefined;
   const overdueOnly = params.overdue === "1";
 
-  const tasks = await getTasks({
-    status: statusFilter || undefined,
-    priority: priorityFilter || undefined,
-    overdueOnly,
-  });
+  const [tasks, projects, users] = await Promise.all([
+    getTasks({
+      status: statusFilter || undefined,
+      priority: priorityFilter || undefined,
+      overdueOnly,
+    }),
+    getProjects({ limit: 200 }),
+    getSelectableUsers(),
+  ]);
 
   const now = new Date();
 
@@ -98,12 +106,7 @@ export default async function TasksPage({ searchParams }: PageProps) {
     <>
       <Topbar
         title="Tasks"
-        actions={
-          <Button size="sm" disabled>
-            <Plus className="h-4 w-4" />
-            New Task
-          </Button>
-        }
+        actions={<TaskFormDialog projects={projects} users={users} />}
       />
 
       <div className="flex flex-1 flex-col overflow-hidden">
@@ -159,6 +162,7 @@ export default async function TasksPage({ searchParams }: PageProps) {
                     <TableHead>Assigned to</TableHead>
                     <TableHead>Due date</TableHead>
                     <TableHead className="text-right">Comments</TableHead>
+                    <TableHead />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -218,14 +222,11 @@ export default async function TasksPage({ searchParams }: PageProps) {
                               {isOverdue && (
                                 <AlertTriangle className="mr-1 inline h-3 w-3" />
                               )}
-                              {new Date(t.dueDate).toLocaleDateString(
-                                "en-GB",
-                                {
-                                  day: "numeric",
-                                  month: "short",
-                                  year: "numeric",
-                                },
-                              )}
+                              {new Date(t.dueDate).toLocaleDateString("en-GB", {
+                                day: "numeric",
+                                month: "short",
+                                year: "numeric",
+                              })}
                             </span>
                           ) : (
                             <span className="text-muted-foreground">—</span>
@@ -233,6 +234,23 @@ export default async function TasksPage({ searchParams }: PageProps) {
                         </TableCell>
                         <TableCell className="text-right text-sm">
                           {t._count.comments}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center justify-end gap-1">
+                            <TaskFormDialog
+                              projects={projects}
+                              users={users}
+                              task={t}
+                            />
+                            <DeleteConfirmDialog
+                              title="Delete task"
+                              description={`Delete "${t.title}"? This cannot be undone.`}
+                              onDelete={async () => {
+                                "use server";
+                                await deleteTask(t.id);
+                              }}
+                            />
+                          </div>
                         </TableCell>
                       </TableRow>
                     );

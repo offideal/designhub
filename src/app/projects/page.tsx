@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
-import { Plus } from "lucide-react";
 import { Topbar } from "@/components/layout/topbar";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SearchFilterBar } from "@/components/ui/search-filter-bar";
@@ -14,6 +12,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { getProjects } from "@/lib/db/projects";
+import { getSelectableUsers } from "@/lib/dev-user";
+import { ProjectFormDialog } from "@/components/projects/project-form-dialog";
+import { DeleteConfirmDialog } from "@/components/common/delete-confirm-dialog";
+import { deleteProject } from "@/lib/actions/projects";
 import { ProjectStatus } from "@prisma/client";
 
 export const metadata: Metadata = { title: "Projects" };
@@ -47,21 +49,19 @@ export default async function ProjectsPage({ searchParams }: PageProps) {
   const search = params.q ?? "";
   const statusFilter = params.status as ProjectStatus | undefined;
 
-  const projects = await getProjects({
-    search: search || undefined,
-    status: statusFilter || undefined,
-  });
+  const [projects, users] = await Promise.all([
+    getProjects({
+      search: search || undefined,
+      status: statusFilter || undefined,
+    }),
+    getSelectableUsers(),
+  ]);
 
   return (
     <>
       <Topbar
         title="Projects"
-        actions={
-          <Button size="sm" disabled>
-            <Plus className="h-4 w-4" />
-            New Project
-          </Button>
-        }
+        actions={<ProjectFormDialog users={users} />}
       />
 
       <div className="flex flex-1 flex-col overflow-hidden">
@@ -110,6 +110,7 @@ export default async function ProjectsPage({ searchParams }: PageProps) {
                     <TableHead className="text-right">Tasks</TableHead>
                     <TableHead className="text-right">Files</TableHead>
                     <TableHead>Target date</TableHead>
+                    <TableHead />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -143,15 +144,25 @@ export default async function ProjectsPage({ searchParams }: PageProps) {
                       </TableCell>
                       <TableCell className="text-sm text-muted-foreground">
                         {p.targetDate
-                          ? new Date(p.targetDate).toLocaleDateString(
-                              "en-GB",
-                              {
-                                day: "numeric",
-                                month: "short",
-                                year: "numeric",
-                              },
-                            )
+                          ? new Date(p.targetDate).toLocaleDateString("en-GB", {
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                            })
                           : "—"}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center justify-end gap-1">
+                          <ProjectFormDialog users={users} project={p} />
+                          <DeleteConfirmDialog
+                            title="Delete project"
+                            description={`Delete "${p.name}"? This cannot be undone.`}
+                            onDelete={async () => {
+                              "use server";
+                              await deleteProject(p.id);
+                            }}
+                          />
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}
