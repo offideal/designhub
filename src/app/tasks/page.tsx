@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import { Topbar } from "@/components/layout/topbar";
 import { Badge } from "@/components/ui/badge";
@@ -175,7 +176,9 @@ export default async function TasksPage({ searchParams }: PageProps) {
                     return (
                       <TableRow key={t.id}>
                         <TableCell>
-                          <span className="font-medium">{t.title}</span>
+                          <Link href={`/tasks/${t.id}`} className="font-medium hover:underline">
+                            {t.title}
+                          </Link>
                           {t.description && (
                             <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
                               {t.description}

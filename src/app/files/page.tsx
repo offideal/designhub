@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { Upload } from "lucide-react";
+import Link from "next/link";
 import { Topbar } from "@/components/layout/topbar";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SearchFilterBar } from "@/components/ui/search-filter-bar";
@@ -14,6 +13,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { getFiles } from "@/lib/db/files";
+import { getProjects } from "@/lib/db/projects";
+import { FileFormDialog } from "@/components/files/file-form-dialog";
+import { DeleteConfirmDialog } from "@/components/common/delete-confirm-dialog";
+import { deleteFile } from "@/lib/actions/files";
 import { FileType, FileStatus } from "@prisma/client";
 
 export const metadata: Metadata = { title: "Files" };
@@ -80,21 +83,19 @@ export default async function FilesPage({ searchParams }: PageProps) {
   const typeFilter = params.type as FileType | undefined;
   const statusFilter = params.status as FileStatus | undefined;
 
-  const files = await getFiles({
-    fileType: typeFilter || undefined,
-    status: statusFilter || undefined,
-  });
+  const [files, projects] = await Promise.all([
+    getFiles({
+      fileType: typeFilter || undefined,
+      status: statusFilter || undefined,
+    }),
+    getProjects({ limit: 200 }),
+  ]);
 
   return (
     <>
       <Topbar
         title="Files"
-        actions={
-          <Button size="sm" disabled>
-            <Upload className="h-4 w-4" />
-            Add File
-          </Button>
-        }
+        actions={<FileFormDialog projects={projects} />}
       />
 
       <div className="flex flex-1 flex-col overflow-hidden">
@@ -146,13 +147,19 @@ export default async function FilesPage({ searchParams }: PageProps) {
                     <TableHead className="text-right">Comments</TableHead>
                     <TableHead>Updated</TableHead>
                     <TableHead>Drive</TableHead>
+                    <TableHead />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {files.map((f) => (
                     <TableRow key={f.id}>
                       <TableCell>
-                        <span className="font-medium">{f.name}</span>
+                        <Link
+                          href={`/files/${f.id}`}
+                          className="font-medium hover:underline"
+                        >
+                          {f.name}
+                        </Link>
                         {f.description && (
                           <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
                             {f.description}
@@ -160,10 +167,15 @@ export default async function FilesPage({ searchParams }: PageProps) {
                         )}
                       </TableCell>
                       <TableCell className="text-sm">
-                        <span className="font-mono text-xs text-muted-foreground">
-                          {f.project.projectNumber}
-                        </span>{" "}
-                        {f.project.name}
+                        <Link
+                          href={`/projects/${f.project.id}`}
+                          className="hover:underline"
+                        >
+                          <span className="font-mono text-xs text-muted-foreground">
+                            {f.project.projectNumber}
+                          </span>{" "}
+                          {f.project.name}
+                        </Link>
                       </TableCell>
                       <TableCell>
                         <Badge variant={FILE_TYPE_VARIANT[f.fileType]}>
@@ -201,6 +213,19 @@ export default async function FilesPage({ searchParams }: PageProps) {
                         ) : (
                           <span className="text-xs text-muted-foreground">—</span>
                         )}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center justify-end gap-1">
+                          <FileFormDialog projects={projects} file={f} />
+                          <DeleteConfirmDialog
+                            title="Delete file"
+                            description={`Delete "${f.name}"? This cannot be undone.`}
+                            onDelete={async () => {
+                              "use server";
+                              await deleteFile(f.id);
+                            }}
+                          />
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}

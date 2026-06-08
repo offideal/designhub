@@ -52,6 +52,7 @@ export async function createTask(formData: FormData) {
 
   revalidatePath("/tasks");
   revalidatePath("/dashboard");
+  revalidatePath(`/projects/${data.projectId}`);
 }
 
 export async function updateTask(id: string, formData: FormData) {
@@ -89,10 +90,13 @@ export async function updateTask(id: string, formData: FormData) {
 
   revalidatePath("/tasks");
   revalidatePath("/dashboard");
+  revalidatePath(`/projects/${data.projectId}`);
 }
 
 export async function deleteTask(id: string) {
+  const task = await prisma.task.findUnique({ where: { id }, select: { projectId: true } });
   await prisma.task.delete({ where: { id } });
   revalidatePath("/tasks");
   revalidatePath("/dashboard");
+  if (task) revalidatePath(`/projects/${task.projectId}`);
 }

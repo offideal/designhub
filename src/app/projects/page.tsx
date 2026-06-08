@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Topbar } from "@/components/layout/topbar";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -119,7 +120,11 @@ export default async function ProjectsPage({ searchParams }: PageProps) {
                       <TableCell className="font-mono text-xs text-muted-foreground">
                         {p.projectNumber}
                       </TableCell>
-                      <TableCell className="font-medium">{p.name}</TableCell>
+                      <TableCell className="font-medium">
+                        <Link href={`/projects/${p.id}`} className="hover:underline">
+                          {p.name}
+                        </Link>
+                      </TableCell>
                       <TableCell className="text-sm text-muted-foreground">
                         {p.clientName}
                       </TableCell>

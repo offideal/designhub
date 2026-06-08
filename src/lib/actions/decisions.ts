@@ -53,6 +53,7 @@ export async function createDecision(formData: FormData) {
 
   revalidatePath("/decisions");
   revalidatePath("/dashboard");
+  revalidatePath(`/projects/${data.projectId}`);
 }
 
 export async function updateDecision(id: string, formData: FormData) {
@@ -94,10 +95,13 @@ export async function updateDecision(id: string, formData: FormData) {
 
   revalidatePath("/decisions");
   revalidatePath("/dashboard");
+  revalidatePath(`/projects/${data.projectId}`);
 }
 
 export async function deleteDecision(id: string) {
+  const decision = await prisma.decision.findUnique({ where: { id }, select: { projectId: true } });
   await prisma.decision.delete({ where: { id } });
   revalidatePath("/decisions");
   revalidatePath("/dashboard");
+  if (decision) revalidatePath(`/projects/${decision.projectId}`);
 }
