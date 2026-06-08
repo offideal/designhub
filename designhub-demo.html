@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DesignHub — Demo</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --sidebar-bg: #0f172a;
+    --sidebar-fg: #94a3b8;
+    --sidebar-active: #3b82f6;
+    --sidebar-active-bg: #1e3a5f;
+    --sidebar-hover: #1e293b;
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --text-muted: #64748b;
+    --primary: #3b82f6;
+    --primary-dark: #2563eb;
+    --success: #16a34a;
+    --warning: #d97706;
+    --danger: #dc2626;
+    --radius: 8px;
+    --font: 'Inter', system-ui, sans-serif;
+  }
+
+  body { font-family: var(--font); background: var(--bg); color: var(--text); display: flex; height: 100vh; overflow: hidden; font-size: 14px; }
+
+  /* SIDEBAR */
+  #sidebar {
+    width: 220px; min-width: 220px; background: var(--sidebar-bg); display: flex; flex-direction: column;
+    transition: width 0.2s; overflow: hidden;
+  }
+  #sidebar.collapsed { width: 52px; min-width: 52px; }
+
+  .sidebar-header {
+    height: 52px; display: flex; align-items: center; gap: 10px;
+    padding: 0 14px; border-bottom: 1px solid #1e293b;
+  }
+  .sidebar-logo { color: var(--sidebar-active); font-size: 18px; flex-shrink: 0; }
+  .sidebar-title { color: #f1f5f9; font-weight: 600; font-size: 13px; white-space: nowrap; }
+  #sidebar.collapsed .sidebar-title { display: none; }
+
+  nav { flex: 1; padding: 8px; display: flex; flex-direction: column; gap: 2px; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px;
+    cursor: pointer; color: var(--sidebar-fg); transition: all 0.15s; white-space: nowrap;
+    font-size: 13px;
+  }
+  .nav-item:hover { background: var(--sidebar-hover); color: #f1f5f9; }
+  .nav-item.active { background: var(--sidebar-active-bg); color: #93c5fd; }
+  .nav-item .icon { font-size: 16px; flex-shrink: 0; width: 18px; text-align: center; }
+  .nav-item .label { overflow: hidden; }
+  #sidebar.collapsed .nav-item .label { display: none; }
+
+  .sidebar-footer { padding: 8px; border-top: 1px solid #1e293b; }
+  .collapse-btn {
+    width: 100%; padding: 7px; border: none; background: none; color: var(--sidebar-fg);
+    cursor: pointer; border-radius: 6px; font-size: 13px; display: flex; align-items: center;
+    justify-content: center; gap: 6px;
+  }
+  .collapse-btn:hover { background: var(--sidebar-hover); color: #f1f5f9; }
+
+  /* MAIN */
+  #main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* TOPBAR */
+  .topbar {
+    height: 52px; background: var(--card); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; padding: 0 20px;
+    flex-shrink: 0;
+  }
+  .topbar-left h1 { font-size: 15px; font-weight: 600; }
+  .topbar-left .breadcrumb { font-size: 11px; color: var(--text-muted); margin-bottom: 1px; }
+  .topbar-right { display: flex; align-items: center; gap: 8px; }
+  .avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--primary); color: white; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; cursor: pointer; }
+  .btn {
+    padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border); background: var(--card);
+    cursor: pointer; font-size: 12px; font-weight: 500; color: var(--text); display: inline-flex; align-items: center; gap: 5px;
+    transition: all 0.15s;
+  }
+  .btn:hover { background: #f1f5f9; }
+  .btn-primary { background: var(--primary); color: white; border-color: var(--primary); }
+  .btn-primary:hover { background: var(--primary-dark); }
+
+  /* CONTENT */
+  #content { flex: 1; overflow-y: auto; padding: 20px; }
+
+  /* CARDS */
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+  .card-sm { padding: 12px 14px; }
+
+  /* STAT GRID */
+  .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+  .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+  .stat-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
+  .stat-value { font-size: 24px; font-weight: 600; line-height: 1; }
+  .stat-sub { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+  .stat-value.warning { color: var(--warning); }
+  .stat-value.success { color: var(--success); }
+  .stat-value.danger { color: var(--danger); }
+
+  /* SECTION TITLE */
+  .section-title { font-size: 13px; font-weight: 600; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; }
+
+  /* TABLE */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; padding: 8px 12px; font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; border-bottom: 1px solid var(--border); }
+  td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #f8fafc; }
+
+  /* BADGES */
+  .badge {
+    display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
+    font-size: 11px; font-weight: 500; white-space: nowrap;
+  }
+  .badge-blue { background: #dbeafe; color: #1d4ed8; }
+  .badge-green { background: #dcfce7; color: #15803d; }
+  .badge-yellow { background: #fef9c3; color: #a16207; }
+  .badge-red { background: #fee2e2; color: #b91c1c; }
+  .badge-gray { background: #f1f5f9; color: #475569; }
+  .badge-orange { background: #ffedd5; color: #c2410c; }
+  .badge-purple { background: #f3e8ff; color: #7e22ce; }
+
+  /* PRIORITY DOT */
+  .priority { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .dot-low { background: #94a3b8; }
+  .dot-normal { background: #3b82f6; }
+  .dot-high { background: #f59e0b; }
+  .dot-critical { background: #ef4444; }
+
+  /* DISCIPLINE TAG */
+  .disc { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 4px; font-size: 11px; font-weight: 600; background: #e0f2fe; color: #0369a1; font-family: monospace; }
+
+  /* TWO-COL */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+
+  /* PAGE PANELS */
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* FORM STYLES */
+  .form-group { margin-bottom: 14px; }
+  label { display: block; font-size: 12px; font-weight: 500; color: var(--text-muted); margin-bottom: 4px; }
+  input, select, textarea {
+    width: 100%; padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px;
+    font-size: 13px; font-family: inherit; color: var(--text); background: var(--card);
+    outline: none; transition: border-color 0.15s;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(59,130,246,0.1); }
+  textarea { resize: vertical; min-height: 80px; }
+
+  /* FILTER ROW */
+  .filter-row { display: flex; gap: 8px; margin-bottom: 16px; align-items: center; }
+  .filter-row input, .filter-row select { width: auto; flex: 1; max-width: 200px; }
+
+  /* COMMENT THREAD */
+  .comment { padding: 10px 12px; border-left: 3px solid var(--border); margin-bottom: 8px; border-radius: 0 6px 6px 0; background: var(--card); }
+  .comment.reply { margin-left: 24px; border-left-color: var(--primary); }
+  .comment-meta { font-size: 11px; color: var(--text-muted); margin-bottom: 4px; display: flex; gap: 8px; align-items: center; }
+  .comment-text { font-size: 13px; line-height: 1.5; }
+
+  /* MODAL OVERLAY */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4);
+    z-index: 100; align-items: center; justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--card); border-radius: 10px; width: 480px; max-width: 95vw; padding: 24px; box-shadow: 0 20px 60px rgba(0,0,0,0.15); }
+  .modal-title { font-size: 15px; font-weight: 600; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; }
+  .modal-footer { margin-top: 16px; display: flex; gap: 8px; justify-content: flex-end; }
+  .close-btn { background: none; border: none; cursor: pointer; font-size: 18px; color: var(--text-muted); line-height: 1; }
+
+  /* SHARE LINK BOX */
+  .share-box { background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 6px; padding: 10px 12px; font-size: 12px; color: #0369a1; word-break: break-all; margin-top: 10px; }
+
+  /* EMPTY STATE */
+  .empty { text-align: center; padding: 40px 20px; color: var(--text-muted); }
+  .empty-icon { font-size: 32px; margin-bottom: 10px; }
+  .empty-title { font-size: 14px; font-weight: 500; color: var(--text); margin-bottom: 4px; }
+  .empty-sub { font-size: 12px; }
+
+  /* TOAST */
+  #toast {
+    position: fixed; bottom: 20px; right: 20px; background: #1e293b; color: white;
+    padding: 10px 16px; border-radius: 8px; font-size: 13px; z-index: 200;
+    opacity: 0; transition: opacity 0.2s; pointer-events: none;
+  }
+  #toast.show { opacity: 1; }
+
+  /* VISIBILITY CHIP */
+  .vis-internal { background: #fef9c3; color: #a16207; }
+  .vis-client { background: #dcfce7; color: #15803d; }
+  .vis-public { background: #f3e8ff; color: #7e22ce; }
+
+  /* RESPONSIVE */
+  @media (max-width: 900px) { .stat-grid { grid-template-columns: repeat(2,1fr); } .two-col { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<div id="sidebar">
+  <div class="sidebar-header">
+    <span class="sidebar-logo">🏗</span>
+    <span class="sidebar-title">DesignHub</span>
+  </div>
+  <nav>
+    <div class="nav-item active" onclick="navigate('dashboard', this)">
+      <span class="icon">⊞</span><span class="label">Dashboard</span>
+    </div>
+    <div class="nav-item" onclick="navigate('projects', this)">
+      <span class="icon">📁</span><span class="label">Projects</span>
+    </div>
+    <div class="nav-item" onclick="navigate('tasks', this)">
+      <span class="icon">☑</span><span class="label">Tasks</span>
+    </div>
+    <div class="nav-item" onclick="navigate('files', this)">
+      <span class="icon">📄</span><span class="label">Files</span>
+    </div>
+    <div class="nav-item" onclick="navigate('decisions', this)">
+      <span class="icon">⚖</span><span class="label">Decisions</span>
+    </div>
+    <div class="nav-item" style="margin-top:auto" onclick="navigate('share', this)">
+      <span class="icon">🔗</span><span class="label">Share Links</span>
+    </div>
+  </nav>
+  <div class="sidebar-footer">
+    <button class="collapse-btn" onclick="toggleSidebar()">
+      <span id="collapse-icon">◀</span>
+    </button>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div id="main">
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="breadcrumb" id="topbar-breadcrumb">DesignHub</div>
+      <h1 id="topbar-title">Dashboard</h1>
+    </div>
+    <div class="topbar-right">
+      <button class="btn btn-primary" id="topbar-action" onclick="openModal()">+ New Project</button>
+      <div class="avatar" title="Admin User — PROJECT_MANAGER">DM</div>
+    </div>
+  </div>
+
+  <div id="content">
+
+    <!-- ── DASHBOARD ── -->
+    <div class="page active" id="page-dashboard">
+      <div class="stat-grid">
+        <div class="stat-card">
+          <div class="stat-label">Active Projects</div>
+          <div class="stat-value">3</div>
+          <div class="stat-sub">1 in review</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Open Tasks</div>
+          <div class="stat-value">14</div>
+          <div class="stat-sub">Across all projects</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Overdue Tasks</div>
+          <div class="stat-value warning">3</div>
+          <div class="stat-sub">Needs attention</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Open Decisions</div>
+          <div class="stat-value">5</div>
+          <div class="stat-sub">2 due this week</div>
+        </div>
+      </div>
+      <div class="stat-grid">
+        <div class="stat-card">
+          <div class="stat-label">Files Managed</div>
+          <div class="stat-value">47</div>
+          <div class="stat-sub">12 in review</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Active Designers</div>
+          <div class="stat-value">8</div>
+          <div class="stat-sub">Across 5 disciplines</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Due This Week</div>
+          <div class="stat-value warning">6</div>
+          <div class="stat-sub">Tasks expiring soon</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Completed</div>
+          <div class="stat-value success">2</div>
+          <div class="stat-sub">Projects this year</div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <div class="section-title">Recent Projects <a onclick="navigate('projects', null)" style="font-size:12px;color:var(--primary);cursor:pointer;font-weight:400">View all →</a></div>
+          <table>
+            <thead><tr><th>Project</th><th>Status</th><th>Target</th></tr></thead>
+            <tbody>
+              <tr onclick="navigate('projects',null)" style="cursor:pointer">
+                <td><div style="font-weight:500">2024-001 Mäkikatu Office</div><div style="font-size:11px;color:var(--text-muted)">Kiinteistö Oy Mäkikatu</div></td>
+                <td><span class="badge badge-blue">ACTIVE</span></td>
+                <td style="font-size:12px;color:var(--text-muted)">30 Jun 2025</td>
+              </tr>
+              <tr onclick="navigate('projects',null)" style="cursor:pointer">
+                <td><div style="font-weight:500">2024-002 Leppävaara Mall</div><div style="font-size:11px;color:var(--text-muted)">Citycon Finland Oy</div></td>
+                <td><span class="badge badge-yellow">IN_REVIEW</span></td>
+                <td style="font-size:12px;color:var(--text-muted)">15 Sep 2025</td>
+              </tr>
+              <tr onclick="navigate('projects',null)" style="cursor:pointer">
+                <td><div style="font-weight:500">2023-008 Kamppi Residential</div><div style="font-size:11px;color:var(--text-muted)">Asunto Oy Kamppi</div></td>
+                <td><span class="badge badge-green">COMPLETED</span></td>
+                <td style="font-size:12px;color:var(--text-muted)">1 Mar 2024</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <div class="section-title">My Tasks <a onclick="navigate('tasks',null)" style="font-size:12px;color:var(--primary);cursor:pointer;font-weight:400">View all →</a></div>
+          <table>
+            <thead><tr><th>Task</th><th>Priority</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr onclick="navigate('tasks',null)" style="cursor:pointer">
+                <td><div style="font-weight:500">Approve ARK floor plan Rev C</div><div style="font-size:11px;color:var(--text-muted)">Mäkikatu Office</div></td>
+                <td><span class="priority"><span class="dot dot-critical"></span>Critical</span></td>
+                <td><span class="badge badge-yellow">IN_REVIEW</span></td>
+              </tr>
+              <tr onclick="navigate('tasks',null)" style="cursor:pointer">
+                <td><div style="font-weight:500">Check fire exit dimensions</div><div style="font-size:11px;color:var(--text-muted)">Mäkikatu Office</div></td>
+                <td><span class="priority"><span class="dot dot-high"></span>High</span></td>
+                <td><span class="badge badge-blue">OPEN</span></td>
+              </tr>
+              <tr onclick="navigate('tasks',null)" style="cursor:pointer">
+                <td><div style="font-weight:500">Request LVI coordination drawing</div><div style="font-size:11px;color:var(--text-muted)">Leppävaara Mall</div></td>
+                <td><span class="priority"><span class="dot dot-normal"></span>Normal</span></td>
+                <td><span class="badge badge-orange">WAITING_FOR_INFO</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── PROJECTS ── -->
+    <div class="page" id="page-projects">
+      <div class="filter-row">
+        <input type="text" placeholder="Search projects…" oninput="filterProjects(this.value)">
+        <select onchange="filterProjects()">
+          <option value="">All statuses</option>
+          <option>ACTIVE</option><option>DRAFT</option><option>IN_REVIEW</option>
+          <option>COMPLETED</option><option>ARCHIVED</option>
+        </select>
+      </div>
+      <div class="card" style="padding:0">
+        <table id="projects-table">
+          <thead><tr>
+            <th>Project #</th><th>Name</th><th>Client</th><th>Status</th>
+            <th>Disciplines</th><th>Target date</th><th></th>
+          </tr></thead>
+          <tbody>
+            <tr>
+              <td style="font-family:monospace;font-size:12px">2024-001</td>
+              <td><div style="font-weight:500">Mäkikatu Office Building</div><div style="font-size:11px;color:var(--text-muted)">Helsinki, Finland — Office</div></td>
+              <td style="font-size:12px">Kiinteistö Oy Mäkikatu</td>
+              <td><span class="badge badge-blue">ACTIVE</span></td>
+              <td><span class="disc">ARK</span> <span class="disc">RAK</span> <span class="disc">LVI</span></td>
+              <td style="font-size:12px;color:var(--text-muted)">30 Jun 2025</td>
+              <td><button class="btn" onclick="openProjectDetail('2024-001')">Open</button></td>
+            </tr>
+            <tr>
+              <td style="font-family:monospace;font-size:12px">2024-002</td>
+              <td><div style="font-weight:500">Leppävaara Shopping Mall</div><div style="font-size:11px;color:var(--text-muted)">Espoo, Finland — Retail</div></td>
+              <td style="font-size:12px">Citycon Finland Oy</td>
+              <td><span class="badge badge-yellow">IN_REVIEW</span></td>
+              <td><span class="disc">ARK</span> <span class="disc">RAK</span> <span class="disc">SÄH</span> <span class="disc">PALO</span></td>
+              <td style="font-size:12px;color:var(--text-muted)">15 Sep 2025</td>
+              <td><button class="btn" onclick="openProjectDetail('2024-002')">Open</button></td>
+            </tr>
+            <tr>
+              <td style="font-family:monospace;font-size:12px">2024-003</td>
+              <td><div style="font-weight:500">Pasila Data Centre</div><div style="font-size:11px;color:var(--text-muted)">Helsinki, Finland — Industrial</div></td>
+              <td style="font-size:12px">CloudFin Oy</td>
+              <td><span class="badge badge-gray">DRAFT</span></td>
+              <td><span class="disc">ARK</span> <span class="disc">RAK</span></td>
+              <td style="font-size:12px;color:var(--text-muted)">Dec 2025</td>
+              <td><button class="btn" onclick="openProjectDetail('2024-003')">Open</button></td>
+            </tr>
+            <tr>
+              <td style="font-family:monospace;font-size:12px">2023-008</td>
+              <td><div style="font-weight:500">Kamppi Residential Tower</div><div style="font-size:11px;color:var(--text-muted)">Helsinki, Finland — Residential</div></td>
+              <td style="font-size:12px">Asunto Oy Kamppi</td>
+              <td><span class="badge badge-green">COMPLETED</span></td>
+              <td><span class="disc">ARK</span> <span class="disc">RAK</span> <span class="disc">LVI</span> <span class="disc">SÄH</span> <span class="disc">GEO</span></td>
+              <td style="font-size:12px;color:var(--text-muted)">1 Mar 2024</td>
+              <td><button class="btn">Open</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ── TASKS ── -->
+    <div class="page" id="page-tasks">
+      <div class="filter-row">
+        <input type="text" placeholder="Search tasks…">
+        <select><option>All projects</option><option>Mäkikatu Office</option><option>Leppävaara Mall</option></select>
+        <select><option>All statuses</option><option>OPEN</option><option>IN_PROGRESS</option><option>WAITING_FOR_INFO</option><option>IN_REVIEW</option><option>RESOLVED</option></select>
+        <select><option>All priorities</option><option>CRITICAL</option><option>HIGH</option><option>NORMAL</option><option>LOW</option></select>
+        <select><option>All disciplines</option><option>ARK</option><option>RAK</option><option>LVI</option><option>SÄH</option></select>
+      </div>
+      <div class="card" style="padding:0">
+        <table>
+          <thead><tr>
+            <th>Title</th><th>Project</th><th>Disc.</th><th>Priority</th>
+            <th>Status</th><th>Assigned</th><th>Due</th><th></th>
+          </tr></thead>
+          <tbody>
+            <tr>
+              <td style="font-weight:500;max-width:200px">Approve ARK floor plan Rev C</td>
+              <td style="font-size:12px">2024-001</td>
+              <td><span class="disc">ARK</span></td>
+              <td><span class="priority"><span class="dot dot-critical"></span>Critical</span></td>
+              <td><span class="badge badge-yellow">IN_REVIEW</span></td>
+              <td style="font-size:12px">Design Manager</td>
+              <td style="font-size:12px;color:var(--danger);font-weight:500">Jun 10</td>
+              <td><button class="btn" onclick="openTaskDetail()">Open</button></td>
+            </tr>
+            <tr>
+              <td style="font-weight:500">Check fire exit dimensions</td>
+              <td style="font-size:12px">2024-001</td>
+              <td><span class="disc">PALO</span></td>
+              <td><span class="priority"><span class="dot dot-high"></span>High</span></td>
+              <td><span class="badge badge-blue">OPEN</span></td>
+              <td style="font-size:12px">J. Virtanen</td>
+              <td style="font-size:12px;color:var(--text-muted)">Jun 20</td>
+              <td><button class="btn" onclick="openTaskDetail()">Open</button></td>
+            </tr>
+            <tr>
+              <td style="font-weight:500">Request LVI coordination drawing</td>
+              <td style="font-size:12px">2024-002</td>
+              <td><span class="disc">LVI</span></td>
+              <td><span class="priority"><span class="dot dot-normal"></span>Normal</span></td>
+              <td><span class="badge badge-orange">WAITING_FOR_INFO</span></td>
+              <td style="font-size:12px">M. Korhonen</td>
+              <td style="font-size:12px;color:var(--text-muted)">Jun 25</td>
+              <td><button class="btn" onclick="openTaskDetail()">Open</button></td>
+            </tr>
+            <tr>
+              <td style="font-weight:500">RAK column sizing review</td>
+              <td style="font-size:12px">2024-001</td>
+              <td><span class="disc">RAK</span></td>
+              <td><span class="priority"><span class="dot dot-high"></span>High</span></td>
+              <td><span class="badge badge-purple">IN_PROGRESS</span></td>
+              <td style="font-size:12px">P. Mäkinen</td>
+              <td style="font-size:12px;color:var(--text-muted)">Jul 5</td>
+              <td><button class="btn" onclick="openTaskDetail()">Open</button></td>
+            </tr>
+            <tr>
+              <td style="font-weight:500">Update energy certificate data</td>
+              <td style="font-size:12px">2024-002</td>
+              <td><span class="disc">ENE</span></td>
+              <td><span class="priority"><span class="dot dot-low"></span>Low</span></td>
+              <td><span class="badge badge-gray">OPEN</span></td>
+              <td style="font-size:12px">—</td>
+              <td style="font-size:12px;color:var(--text-muted)">Jul 15</td>
+              <td><button class="btn" onclick="openTaskDetail()">Open</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ── FILES ── -->
+    <div class="page" id="page-files">
+      <div class="filter-row">
+        <input type="text" placeholder="Search files…">
+        <select><option>All projects</option><option>Mäkikatu Office</option><option>Leppävaara Mall</option></select>
+        <select><option>All types</option><option>PDF</option><option>IFC</option><option>DWG</option><option>RVT</option></select>
+        <select><option>All statuses</option><option>DRAFT</option><option>IN_REVIEW</option><option>APPROVED</option></select>
+      </div>
+      <div class="card" style="padding:0">
+        <table>
+          <thead><tr>
+            <th>File name</th><th>Project</th><th>Disc.</th><th>Type</th>
+            <th>Status</th><th>Version</th><th>Updated</th><th></th>
+          </tr></thead>
+          <tbody>
+            <tr>
+              <td><div style="font-weight:500">ARK-001-Floor-Plans-RevC.pdf</div><div style="font-size:11px;color:var(--text-muted)">Floor plans, levels 1–5</div></td>
+              <td style="font-size:12px">2024-001</td>
+              <td><span class="disc">ARK</span></td>
+              <td><span class="badge badge-red">PDF</span></td>
+              <td><span class="badge badge-yellow">IN_REVIEW</span></td>
+              <td style="font-size:12px;font-family:monospace">v3 / Rev C</td>
+              <td style="font-size:12px;color:var(--text-muted)">5 Jun 2025</td>
+              <td><button class="btn" onclick="openFileDetail()">Open</button></td>
+            </tr>
+            <tr>
+              <td><div style="font-weight:500">RAK-001-Structural-Model.ifc</div><div style="font-size:11px;color:var(--text-muted)">Full structural model</div></td>
+              <td style="font-size:12px">2024-001</td>
+              <td><span class="disc">RAK</span></td>
+              <td><span class="badge badge-purple">IFC</span></td>
+              <td><span class="badge badge-green">APPROVED</span></td>
+              <td style="font-size:12px;font-family:monospace">v2 / Rev B</td>
+              <td style="font-size:12px;color:var(--text-muted)">20 May 2025</td>
+              <td><button class="btn" onclick="openFileDetail()">Open</button></td>
+            </tr>
+            <tr>
+              <td><div style="font-weight:500">LVI-002-HVAC-Layout.dwg</div><div style="font-size:11px;color:var(--text-muted)">HVAC coordination drawing</div></td>
+              <td style="font-size:12px">2024-001</td>
+              <td><span class="disc">LVI</span></td>
+              <td><span class="badge badge-blue">DWG</span></td>
+              <td><span class="badge badge-gray">DRAFT</span></td>
+              <td style="font-size:12px;font-family:monospace">v1</td>
+              <td style="font-size:12px;color:var(--text-muted)">1 Jun 2025</td>
+              <td><button class="btn" onclick="openFileDetail()">Open</button></td>
+            </tr>
+            <tr>
+              <td><div style="font-weight:500">SAH-001-Electrical-Plan.pdf</div><div style="font-size:11px;color:var(--text-muted)">Electrical distribution plan</div></td>
+              <td style="font-size:12px">2024-002</td>
+              <td><span class="disc">SÄH</span></td>
+              <td><span class="badge badge-red">PDF</span></td>
+              <td><span class="badge badge-red">REJECTED</span></td>
+              <td style="font-size:12px;font-family:monospace">v2 / Rev B</td>
+              <td style="font-size:12px;color:var(--text-muted)">28 May 2025</td>
+              <td><button class="btn" onclick="openFileDetail()">Open</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ── DECISIONS ── -->
+    <div class="page" id="page-decisions">
+      <div class="filter-row">
+        <input type="text" placeholder="Search decisions…">
+        <select><option>All projects</option><option>Mäkikatu Office</option><option>Leppävaara Mall</option></select>
+        <select><option>All statuses</option><option>OPEN</option><option>DECIDED</option><option>CANCELLED</option></select>
+      </div>
+      <div class="card" style="padding:0">
+        <table>
+          <thead><tr>
+            <th>Title</th><th>Project</th><th>Status</th><th>Due</th><th>Created by</th><th></th>
+          </tr></thead>
+          <tbody>
+            <tr>
+              <td><div style="font-weight:500">Facade material selection — glass vs precast</div><div style="font-size:11px;color:var(--text-muted)">Affects ARK, RAK and cost estimate</div></td>
+              <td style="font-size:12px">2024-001</td>
+              <td><span class="badge badge-blue">OPEN</span></td>
+              <td style="font-size:12px;color:var(--danger);font-weight:500">Jun 12</td>
+              <td style="font-size:12px">Design Manager</td>
+              <td><button class="btn" onclick="openDecisionDetail()">Open</button></td>
+            </tr>
+            <tr>
+              <td><div style="font-weight:500">Sprinkler system type — wet vs pre-action</div><div style="font-size:11px;color:var(--text-muted)">Client preference required</div></td>
+              <td style="font-size:12px">2024-002</td>
+              <td><span class="badge badge-blue">OPEN</span></td>
+              <td style="font-size:12px;color:var(--warning)">Jun 30</td>
+              <td style="font-size:12px">J. Virtanen</td>
+              <td><button class="btn" onclick="openDecisionDetail()">Open</button></td>
+            </tr>
+            <tr>
+              <td><div style="font-weight:500">Parking level ceiling height</div><div style="font-size:11px;color:var(--text-muted)">Min 2.2m per local code</div></td>
+              <td style="font-size:12px">2024-001</td>
+              <td><span class="badge badge-green">DECIDED</span></td>
+              <td style="font-size:12px;color:var(--text-muted)">—</td>
+              <td style="font-size:12px">Design Manager</td>
+              <td><button class="btn">Open</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ── SHARE LINKS ── -->
+    <div class="page" id="page-share">
+      <div class="card" style="margin-bottom:16px">
+        <div class="section-title">Active share links</div>
+        <table>
+          <thead><tr>
+            <th>Target</th><th>Type</th><th>Permission</th><th>Recipient</th><th>Expires</th><th>Views</th><th>Status</th><th></th>
+          </tr></thead>
+          <tbody>
+            <tr>
+              <td style="font-weight:500;font-size:12px">Approve ARK floor plan Rev C</td>
+              <td><span class="badge badge-blue">TASK</span></td>
+              <td><span class="badge badge-yellow">COMMENT</span></td>
+              <td style="font-size:12px">client@kiinteisto.fi</td>
+              <td style="font-size:12px;color:var(--text-muted)">Jun 20</td>
+              <td style="font-size:12px">4</td>
+              <td><span class="badge badge-green">Active</span></td>
+              <td><button class="btn" onclick="showShareLinkModal()">Copy link</button></td>
+            </tr>
+            <tr>
+              <td style="font-weight:500;font-size:12px">ARK-001-Floor-Plans-RevC.pdf</td>
+              <td><span class="badge badge-red">FILE</span></td>
+              <td><span class="badge badge-gray">VIEW</span></td>
+              <td style="font-size:12px">arkkitehti@studio.fi</td>
+              <td style="font-size:12px;color:var(--text-muted)">No expiry</td>
+              <td style="font-size:12px">12</td>
+              <td><span class="badge badge-green">Active</span></td>
+              <td><button class="btn" onclick="showShareLinkModal()">Copy link</button></td>
+            </tr>
+            <tr>
+              <td style="font-weight:500;font-size:12px">Facade material decision</td>
+              <td><span class="badge badge-purple">DECISION</span></td>
+              <td><span class="badge badge-yellow">RESPOND</span></td>
+              <td style="font-size:12px">client@kiinteisto.fi</td>
+              <td style="font-size:12px;color:var(--danger)">Jun 12 ⚠</td>
+              <td style="font-size:12px">1</td>
+              <td><span class="badge badge-green">Active</span></td>
+              <td><button class="btn" onclick="revokeLink(this)">Revoke</button></td>
+            </tr>
+            <tr style="opacity:0.5">
+              <td style="font-weight:500;font-size:12px">RAK coordination drawing</td>
+              <td><span class="badge badge-blue">FILE</span></td>
+              <td><span class="badge badge-gray">VIEW</span></td>
+              <td style="font-size:12px">rak@consulting.fi</td>
+              <td style="font-size:12px;color:var(--text-muted)">May 31</td>
+              <td style="font-size:12px">7</td>
+              <td><span class="badge badge-red">Revoked</span></td>
+              <td><button class="btn" disabled>Revoked</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /main -->
+
+<!-- MODAL: New Project -->
+<div class="modal-overlay" id="modal-project">
+  <div class="modal">
+    <div class="modal-title">New Project <button class="close-btn" onclick="closeModal('modal-project')">×</button></div>
+    <div class="form-group"><label>Project number</label><input type="text" placeholder="e.g. 2024-004" value="2024-004"></div>
+    <div class="form-group"><label>Project name</label><input type="text" placeholder="e.g. Kamppi Office Tower"></div>
+    <div class="form-group"><label>Client name</label><input type="text" placeholder="e.g. Kiinteistö Oy X"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div class="form-group"><label>Location</label><input type="text" placeholder="City, Country"></div>
+      <div class="form-group"><label>Building type</label><input type="text" placeholder="Office / Residential…"></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div class="form-group"><label>Start date</label><input type="date"></div>
+      <div class="form-group"><label>Target date</label><input type="date"></div>
+    </div>
+    <div class="form-group"><label>Status</label>
+      <select><option>DRAFT</option><option>ACTIVE</option><option>IN_REVIEW</option><option>COMPLETED</option></select>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-project')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveProject()">Create Project</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Task detail -->
+<div class="modal-overlay" id="modal-task">
+  <div class="modal" style="width:560px;max-width:95vw">
+    <div class="modal-title">
+      <span>Approve ARK floor plan Rev C</span>
+      <button class="close-btn" onclick="closeModal('modal-task')">×</button>
+    </div>
+    <div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap">
+      <span class="badge badge-yellow">IN_REVIEW</span>
+      <span class="priority"><span class="dot dot-critical"></span>Critical</span>
+      <span class="disc">ARK</span>
+      <span style="font-size:12px;color:var(--text-muted)">Due: <strong style="color:var(--danger)">10 Jun 2025</strong></span>
+      <span style="font-size:12px;color:var(--text-muted)">Assigned: Design Manager</span>
+    </div>
+    <div class="form-group">
+      <label>Description</label>
+      <div style="font-size:13px;line-height:1.6;color:var(--text);padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:#f8fafc">
+        Review and approve the latest revision of the ARK floor plan drawings (Rev C). Focus on staircase dimensions, fire exit widths, and corridor clearances per building code. Linked file: ARK-001-Floor-Plans-RevC.pdf v3.
+      </div>
+    </div>
+    <div style="margin-bottom:12px">
+      <div class="section-title" style="margin-bottom:8px">Visibility <span class="badge vis-internal" style="font-size:10px;margin-left:6px">INTERNAL</span></div>
+    </div>
+    <div class="section-title" style="margin-bottom:8px">Comments <span style="font-size:12px;font-weight:400;color:var(--text-muted)">(3)</span></div>
+    <div class="comment">
+      <div class="comment-meta"><strong>Design Manager</strong> <span>3 Jun 2025 14:22</span> <span class="badge vis-internal" style="font-size:10px">INTERNAL</span></div>
+      <div class="comment-text">Rev C looks mostly good. Staircase S1 width is 1.18m — minimum per code is 1.20m. Needs correction before approval.</div>
+    </div>
+    <div class="comment reply">
+      <div class="comment-meta"><strong>Arkkitehti Virtanen</strong> <span>4 Jun 2025 09:15</span></div>
+      <div class="comment-text">Confirmed, will correct S1 and upload Rev D by EOD Friday.</div>
+    </div>
+    <div class="comment">
+      <div class="comment-meta"><strong>Design Manager</strong> <span>4 Jun 2025 09:30</span> <span class="badge vis-internal" style="font-size:10px">INTERNAL</span></div>
+      <div class="comment-text">Also check corridor clearance on level 3 — the last fire safety review flagged it.</div>
+    </div>
+    <div style="margin-top:12px;display:flex;gap:8px">
+      <input type="text" placeholder="Add a comment…" style="flex:1">
+      <select style="width:130px"><option>INTERNAL</option><option>CLIENT_VISIBLE</option></select>
+      <button class="btn btn-primary" onclick="addComment()">Post</button>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-task')">Close</button>
+      <button class="btn" onclick="showShareFromTask()">🔗 Share</button>
+      <button class="btn btn-primary" onclick="approveTask()">✓ Approve & Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: File detail -->
+<div class="modal-overlay" id="modal-file">
+  <div class="modal" style="width:540px">
+    <div class="modal-title">ARK-001-Floor-Plans-RevC.pdf <button class="close-btn" onclick="closeModal('modal-file')">×</button></div>
+    <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
+      <span class="badge badge-red">PDF</span>
+      <span class="badge badge-yellow">IN_REVIEW</span>
+      <span class="disc">ARK</span>
+      <span class="badge vis-internal">INTERNAL</span>
+    </div>
+    <div style="font-size:12px;color:var(--text-muted);margin-bottom:14px">Floor plans levels 1–5 · Project 2024-001 Mäkikatu Office</div>
+    <div class="section-title">Versions</div>
+    <table style="margin-bottom:14px">
+      <thead><tr><th>Ver.</th><th>Label</th><th>Notes</th><th>Uploaded</th><th></th></tr></thead>
+      <tbody>
+        <tr style="background:#f0f9ff">
+          <td style="font-family:monospace;font-size:12px"><strong>v3</strong></td>
+          <td style="font-size:12px"><strong>Rev C</strong> <span class="badge badge-blue" style="font-size:10px">Current</span></td>
+          <td style="font-size:12px">Staircase correction pending</td>
+          <td style="font-size:12px;color:var(--text-muted)">5 Jun 2025</td>
+          <td><button class="btn" onclick="toast('Opening in Google Drive…')">View in Drive</button></td>
+        </tr>
+        <tr>
+          <td style="font-family:monospace;font-size:12px">v2</td>
+          <td style="font-size:12px">Rev B</td>
+          <td style="font-size:12px">For client review</td>
+          <td style="font-size:12px;color:var(--text-muted)">12 May 2025</td>
+          <td><button class="btn" onclick="toast('Opening in Google Drive…')">View in Drive</button></td>
+        </tr>
+        <tr>
+          <td style="font-family:monospace;font-size:12px">v1</td>
+          <td style="font-size:12px">Rev A</td>
+          <td style="font-size:12px">Initial issue</td>
+          <td style="font-size:12px;color:var(--text-muted)">1 Apr 2025</td>
+          <td><button class="btn" onclick="toast('Opening in Google Drive…')">View in Drive</button></td>
+        </tr>
+      </tbody>
+    </table>
+    <div style="padding:12px;background:#fefce8;border:1px solid #fde047;border-radius:6px;font-size:12px;color:#713f12;margin-bottom:12px">
+      <strong>PDF Viewer:</strong> Phase 11 — embedded PDF preview will appear here. Drive IDs are never exposed to external users.
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-file')">Close</button>
+      <button class="btn" onclick="toast('Share link created — copied to clipboard')">🔗 Share</button>
+      <button class="btn btn-primary" onclick="toast('Status changed to APPROVED')">✓ Approve</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Decision detail -->
+<div class="modal-overlay" id="modal-decision">
+  <div class="modal">
+    <div class="modal-title">Facade material selection <button class="close-btn" onclick="closeModal('modal-decision')">×</button></div>
+    <div style="display:flex;gap:8px;margin-bottom:12px">
+      <span class="badge badge-blue">OPEN</span>
+      <span style="font-size:12px;color:var(--danger)">Due: Jun 12, 2025</span>
+    </div>
+    <div style="font-size:13px;line-height:1.6;margin-bottom:14px">
+      Selection between glass curtain wall system and precast concrete panels. Decision affects ARK, RAK, thermal insulation specification, and the cost estimate. Client input required before proceeding.
+    </div>
+    <div class="form-group">
+      <label>Decision text (fill when decided)</label>
+      <textarea placeholder="Describe the decision made…"></textarea>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-decision')">Close</button>
+      <button class="btn" onclick="toast('Share link created for this decision')">🔗 Share with client</button>
+      <button class="btn btn-primary" onclick="toast('Decision marked as DECIDED')">✓ Mark as Decided</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Share link -->
+<div class="modal-overlay" id="modal-share">
+  <div class="modal">
+    <div class="modal-title">Create share link <button class="close-btn" onclick="closeModal('modal-share')">×</button></div>
+    <div style="font-size:12px;color:var(--text-muted);margin-bottom:14px">
+      This link gives access only to the selected item. Internal comments and Drive file IDs are never exposed.
+    </div>
+    <div class="form-group"><label>Target</label>
+      <select><option>Task: Approve ARK floor plan Rev C</option><option>File: ARK-001-Floor-Plans-RevC.pdf</option><option>Decision: Facade material selection</option></select>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div class="form-group"><label>Permission</label>
+        <select><option>VIEW</option><option>COMMENT</option><option>RESPOND</option><option>APPROVE</option></select>
+      </div>
+      <div class="form-group"><label>Expires</label>
+        <input type="date" value="2025-06-30">
+      </div>
+    </div>
+    <div class="form-group"><label>Recipient email (optional)</label>
+      <input type="email" placeholder="client@company.fi">
+    </div>
+    <div id="share-link-result" style="display:none">
+      <div class="share-box" id="share-link-url">https://designhub.app/share/ck9x2mfp1000108l2a3b4c5d6</div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:6px">Link copied to clipboard ✓</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-share')">Close</button>
+      <button class="btn btn-primary" onclick="generateShareLink()">Generate link</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+  // ── STATE ──
+  let sidebarCollapsed = false;
+  let currentPage = 'dashboard';
+
+  // ── NAVIGATION ──
+  function navigate(page, el) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+
+    const target = document.getElementById('page-' + page);
+    if (target) target.classList.add('active');
+    if (el) el.classList.add('active');
+    currentPage = page;
+
+    const titles = {
+      dashboard: ['Dashboard', 'DesignHub'],
+      projects: ['Projects', 'DesignHub → Projects'],
+      tasks: ['Tasks', 'DesignHub → Tasks'],
+      files: ['Files', 'DesignHub → Files'],
+      decisions: ['Decisions', 'DesignHub → Decisions'],
+      share: ['Share Links', 'DesignHub → Share Links'],
+    };
+    const actions = {
+      dashboard: ['+ New Project', 'openModal()'],
+      projects: ['+ New Project', 'openModal()'],
+      tasks: ['+ New Task', "openTaskModal()"],
+      files: ['+ Add File', "toast('File metadata dialog — Phase 10')"],
+      decisions: ['+ New Decision', "toast('Decision dialog — Phase 12')"],
+      share: ['+ New Link', "document.getElementById('modal-share').classList.add('open')"],
+    };
+
+    const [title, breadcrumb] = titles[page] || [page, ''];
+    document.getElementById('topbar-title').textContent = title;
+    document.getElementById('topbar-breadcrumb').textContent = breadcrumb;
+
+    const [actionLabel, actionFn] = actions[page] || ['', ''];
+    const btn = document.getElementById('topbar-action');
+    btn.textContent = actionLabel;
+    btn.setAttribute('onclick', actionFn);
+  }
+
+  function toggleSidebar() {
+    sidebarCollapsed = !sidebarCollapsed;
+    document.getElementById('sidebar').classList.toggle('collapsed', sidebarCollapsed);
+    document.getElementById('collapse-icon').textContent = sidebarCollapsed ? '▶' : '◀';
+  }
+
+  // ── MODALS ──
+  function openModal() {
+    document.getElementById('modal-project').classList.add('open');
+  }
+  function openTaskDetail() {
+    document.getElementById('modal-task').classList.add('open');
+  }
+  function openTaskModal() {
+    toast('New Task dialog — Phase 8');
+  }
+  function openFileDetail() {
+    document.getElementById('modal-file').classList.add('open');
+  }
+  function openDecisionDetail() {
+    document.getElementById('modal-decision').classList.add('open');
+  }
+  function showShareLinkModal() {
+    document.getElementById('modal-share').classList.add('open');
+  }
+  function showShareFromTask() {
+    closeModal('modal-task');
+    setTimeout(() => document.getElementById('modal-share').classList.add('open'), 150);
+  }
+  function closeModal(id) {
+    document.getElementById(id).classList.remove('open');
+  }
+
+  // Close modal on overlay click
+  document.querySelectorAll('.modal-overlay').forEach(overlay => {
+    overlay.addEventListener('click', function(e) {
+      if (e.target === this) this.classList.remove('open');
+    });
+  });
+
+  // ── ACTIONS ──
+  function saveProject() {
+    closeModal('modal-project');
+    toast('Project 2024-004 created — Phase 6 will persist to database');
+  }
+  function addComment() {
+    toast('Comment posted (Phase 9 wires to database)');
+  }
+  function approveTask() {
+    closeModal('modal-task');
+    toast('Task approved and closed — audit log recorded');
+  }
+  function generateShareLink() {
+    const token = Math.random().toString(36).slice(2, 18);
+    document.getElementById('share-link-url').textContent = `https://designhub.app/share/${token}`;
+    document.getElementById('share-link-result').style.display = 'block';
+  }
+  function revokeLink(btn) {
+    btn.textContent = 'Revoked';
+    btn.disabled = true;
+    btn.closest('tr').style.opacity = '0.5';
+    btn.previousElementSibling.innerHTML = '<span class="badge badge-red">Revoked</span>';
+    toast('Share link revoked — access immediately blocked');
+  }
+  function openProjectDetail(num) {
+    toast(`Opening project ${num} detail — Phase 6 & 7`);
+  }
+  function filterProjects(val) { /* demo stub */ }
+
+  // ── TOAST ──
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove('show'), 2800);
+  }
+</script>
+</body>
+</html>
