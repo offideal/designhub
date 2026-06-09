@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { getDevUserId } from "@/lib/dev-user";
+import { getAuthUserId } from "@/lib/dev-user";
 import { TaskStatus, TaskPriority } from "@prisma/client";
 
 const TaskSchema = z.object({
@@ -23,7 +23,7 @@ function parseDate(val: string | undefined): Date | null {
 }
 
 export async function createTask(formData: FormData) {
-  const createdByUserId = await getDevUserId();
+  const createdByUserId = await getAuthUserId();
 
   const raw = {
     projectId: formData.get("projectId"),

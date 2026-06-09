@@ -31,6 +31,7 @@ import {
   Visibility,
   CommentTargetType,
 } from "@prisma/client";
+import { hash } from "bcryptjs";
 
 const prisma = new PrismaClient();
 
@@ -41,58 +42,66 @@ const prisma = new PrismaClient();
 async function seedUsers() {
   console.log("Seeding users…");
 
+  // All demo accounts share the same password for convenience
+  const passwordHash = await hash("password123", 12);
+
   const admin = await prisma.user.upsert({
-    where: { email: "admin@designhub.local" },
-    update: {},
+    where: { email: "admin@designhub.fi" },
+    update: { passwordHash },
     create: {
-      email: "admin@designhub.local",
+      email: "admin@designhub.fi",
       name: "Admin User",
       role: UserRole.ADMIN,
       isActive: true,
+      passwordHash,
     },
   });
 
   const pm = await prisma.user.upsert({
-    where: { email: "pm@designhub.local" },
-    update: {},
+    where: { email: "pekka@designhub.fi" },
+    update: { passwordHash },
     create: {
-      email: "pm@designhub.local",
+      email: "pekka@designhub.fi",
       name: "Pekka Mäkinen",
       role: UserRole.PROJECT_MANAGER,
       isActive: true,
+      passwordHash,
     },
   });
 
   const designer = await prisma.user.upsert({
-    where: { email: "designer@designhub.local" },
-    update: {},
+    where: { email: "aino@designhub.fi" },
+    update: { passwordHash },
     create: {
-      email: "designer@designhub.local",
+      email: "aino@designhub.fi",
       name: "Aino Leinonen",
       role: UserRole.DESIGNER,
       isActive: true,
+      passwordHash,
     },
   });
 
   const client = await prisma.user.upsert({
-    where: { email: "client@designhub.local" },
-    update: {},
+    where: { email: "marko@designhub.fi" },
+    update: { passwordHash },
     create: {
-      email: "client@designhub.local",
+      email: "marko@designhub.fi",
       name: "Marko Virtanen",
       role: UserRole.CLIENT,
       isActive: true,
+      passwordHash,
     },
   });
 
   const viewer = await prisma.user.upsert({
-    where: { email: "viewer@designhub.local" },
-    update: {},
+    where: { email: "sari@designhub.fi" },
+    update: { passwordHash },
     create: {
-      email: "viewer@designhub.local",
+      email: "sari@designhub.fi",
       name: "Sari Korhonen",
       role: UserRole.READ_ONLY,
       isActive: true,
+      passwordHash,
     },
   });
 

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { getDevUserId } from "@/lib/dev-user";
+import { getAuthUserId } from "@/lib/dev-user";
 import { DecisionStatus } from "@prisma/client";
 
 const DecisionSchema = z.object({
@@ -22,7 +22,7 @@ function parseDate(val: string | undefined): Date | null {
 }
 
 export async function createDecision(formData: FormData) {
-  const createdById = await getDevUserId();
+  const createdById = await getAuthUserId();
 
   const raw = {
     projectId: formData.get("projectId"),
@@ -57,7 +57,7 @@ export async function createDecision(formData: FormData) {
 }
 
 export async function updateDecision(id: string, formData: FormData) {
-  const userId = await getDevUserId();
+  const userId = await getAuthUserId();
 
   const raw = {
     projectId: formData.get("projectId"),
