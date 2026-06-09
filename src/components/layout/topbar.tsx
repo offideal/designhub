@@ -1,4 +1,5 @@
-import { User, Bell } from "lucide-react";
+import { Bell, LogOut } from "lucide-react";
+import { auth, signOut } from "@/auth";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -9,7 +10,20 @@ interface TopbarProps {
   actions?: React.ReactNode;
 }
 
-export function Topbar({ title, breadcrumbs, actions }: TopbarProps) {
+export async function Topbar({ title, breadcrumbs, actions }: TopbarProps) {
+  const session = await auth();
+  const user = session?.user;
+
+  // Initials from name, e.g. "Pekka Mäkinen" → "PM"
+  const initials = user?.name
+    ? user.name
+        .split(" ")
+        .map((w) => w[0])
+        .join("")
+        .slice(0, 2)
+        .toUpperCase()
+    : "?";
+
   return (
     <header className="flex h-14 items-center justify-between border-b bg-background px-6">
       {/* Left: breadcrumbs + title */}
@@ -48,7 +62,6 @@ export function Topbar({ title, breadcrumbs, actions }: TopbarProps) {
           aria-label="Notifications"
         >
           <Bell className="h-4 w-4" />
-          {/* Placeholder notification badge */}
           <Badge
             variant="destructive"
             className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full p-0 text-[10px]"
@@ -57,12 +70,37 @@ export function Topbar({ title, breadcrumbs, actions }: TopbarProps) {
           </Badge>
         </Button>
 
-        {/* User avatar placeholder */}
-        <Avatar className="h-8 w-8 cursor-pointer">
-          <AvatarFallback className="bg-primary text-primary-foreground text-xs">
-            DM
-          </AvatarFallback>
-        </Avatar>
+        {/* User avatar + name */}
+        <div className="flex items-center gap-2">
+          <Avatar className="h-8 w-8">
+            <AvatarFallback className="bg-primary text-primary-foreground text-xs">
+              {initials}
+            </AvatarFallback>
+          </Avatar>
+          {user?.name && (
+            <span className="hidden text-sm font-medium sm:block">
+              {user.name}
+            </span>
+          )}
+        </div>
+
+        {/* Sign out */}
+        <form
+          action={async () => {
+            "use server";
+            await signOut({ redirectTo: "/login" });
+          }}
+        >
+          <Button
+            type="submit"
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 text-muted-foreground"
+            aria-label="Sign out"
+          >
+            <LogOut className="h-4 w-4" />
+          </Button>
+        </form>
       </div>
     </header>
   );

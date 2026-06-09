@@ -10,10 +10,20 @@ import {
   Users,
 } from "lucide-react";
 import { Topbar } from "@/components/layout/topbar";
+import { Badge } from "@/components/ui/badge";
+import {
+  getDashboardStats,
+  getRecentProjects,
+  getPendingDecisions,
+} from "@/lib/db/dashboard";
+import { ProjectStatus } from "@prisma/client";
 
-export const metadata: Metadata = {
-  title: "Dashboard",
-};
+export const metadata: Metadata = { title: "Dashboard" };
+
+// Revalidate every 60 s so the dashboard stays fresh without a full reload.
+export const revalidate = 60;
+
+// ─── Stat card ───────────────────────────────────────────────────────────────
 
 interface StatCardProps {
   label: string;
@@ -30,22 +40,31 @@ function StatCard({
   description,
   variant = "default",
 }: StatCardProps) {
+  const colorMap = {
+    warning: {
+      text: "text-yellow-600",
+      bg: "bg-yellow-50 text-yellow-600",
+    },
+    success: {
+      text: "text-green-600",
+      bg: "bg-green-50 text-green-600",
+    },
+    default: {
+      text: "text-foreground",
+      bg: "bg-muted text-muted-foreground",
+    },
+  };
+
+  const colors = colorMap[variant];
+
   return (
     <div className="rounded-lg border bg-card p-4 shadow-sm">
       <div className="flex items-start justify-between">
         <div>
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             {label}
           </p>
-          <p
-            className={`mt-1 text-2xl font-semibold ${
-              variant === "warning"
-                ? "text-yellow-600"
-                : variant === "success"
-                  ? "text-green-600"
-                  : "text-foreground"
-            }`}
-          >
+          <p className={`mt-1 text-2xl font-semibold ${colors.text}`}>
             {value}
           </p>
           {description && (
@@ -54,15 +73,7 @@ function StatCard({
             </p>
           )}
         </div>
-        <div
-          className={`rounded-md p-2 ${
-            variant === "warning"
-              ? "bg-yellow-50 text-yellow-600"
-              : variant === "success"
-                ? "bg-green-50 text-green-600"
-                : "bg-muted text-muted-foreground"
-          }`}
-        >
+        <div className={`rounded-md p-2 ${colors.bg}`}>
           <Icon className="h-5 w-5" />
         </div>
       </div>
@@ -70,103 +81,163 @@ function StatCard({
   );
 }
 
-function PlaceholderSection({
-  title,
-  description,
-}: {
-  title: string;
-  description: string;
-}) {
-  return (
-    <div className="rounded-lg border border-dashed bg-card p-6">
-      <p className="text-sm font-medium text-foreground">{title}</p>
-      <p className="mt-1 text-xs text-muted-foreground">{description}</p>
-    </div>
-  );
-}
+// ─── Status badge ─────────────────────────────────────────────────────────────
 
-export default function DashboardPage() {
+const statusVariant: Record<
+  ProjectStatus,
+  "default" | "success" | "warning" | "info" | "outline"
+> = {
+  ACTIVE: "success",
+  IN_REVIEW: "warning",
+  DRAFT: "outline",
+  COMPLETED: "info",
+  ARCHIVED: "outline",
+};
+
+const statusLabel: Record<ProjectStatus, string> = {
+  ACTIVE: "Active",
+  IN_REVIEW: "In review",
+  DRAFT: "Draft",
+  COMPLETED: "Completed",
+  ARCHIVED: "Archived",
+};
+
+// ─── Page ────────────────────────────────────────────────────────────────────
+
+export default async function DashboardPage() {
+  const [stats, recentProjects, pendingDecisions] = await Promise.all([
+    getDashboardStats(),
+    getRecentProjects(5),
+    getPendingDecisions(5),
+  ]);
+
   return (
     <>
       <Topbar title="Dashboard" />
 
       <div className="flex-1 overflow-y-auto p-6">
-        {/* Summary stats - will be populated from DB in Phase 7 */}
+        {/* Row 1 */}
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           <StatCard
             label="Active Projects"
-            value="—"
+            value={stats.activeProjects}
             icon={FolderKanban}
-            description="No data yet"
           />
           <StatCard
             label="Open Tasks"
-            value="—"
+            value={stats.openTasks}
             icon={CheckSquare}
-            description="No data yet"
           />
           <StatCard
             label="Overdue Tasks"
-            value="—"
+            value={stats.overdueTasks}
             icon={AlertTriangle}
-            variant="warning"
-            description="No data yet"
+            variant={stats.overdueTasks > 0 ? "warning" : "default"}
           />
           <StatCard
             label="Active Designers"
-            value="—"
+            value={stats.activeDesigners}
             icon={Users}
-            description="No data yet"
           />
         </div>
 
-        {/* Second row */}
+        {/* Row 2 */}
         <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
           <StatCard
             label="Files Managed"
-            value="—"
+            value={stats.filesManaged}
             icon={FileText}
-            description="No data yet"
           />
           <StatCard
             label="Open Decisions"
-            value="—"
+            value={stats.openDecisions}
             icon={Gavel}
-            description="No data yet"
+            variant={stats.openDecisions > 0 ? "warning" : "default"}
           />
           <StatCard
-            label="Tasks Due This Week"
-            value="—"
+            label="Due This Week"
+            value={stats.tasksDueThisWeek}
             icon={Clock}
-            description="No data yet"
+            variant={stats.tasksDueThisWeek > 0 ? "warning" : "default"}
           />
           <StatCard
-            label="Projects Completed"
-            value="—"
+            label="Completed Projects"
+            value={stats.completedProjects}
             icon={TrendingUp}
             variant="success"
-            description="No data yet"
           />
         </div>
 
-        {/* Content sections - placeholders for later phases */}
+        {/* Row 3 — recent projects + pending decisions */}
         <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <PlaceholderSection
-            title="Recent Projects"
-            description="Active and recently updated projects will appear here. Implemented in Phase 7."
-          />
-          <PlaceholderSection
-            title="My Tasks"
-            description="Tasks assigned to the current user, sorted by priority and due date. Implemented in Phase 8."
-          />
-          <PlaceholderSection
-            title="Recent Activity"
-            description="Audit log feed showing recent project activity. Implemented in Phase 5."
-          />
-          <PlaceholderSection
-            title="Pending Decisions"
-            description="Decisions awaiting resolution across all projects. Implemented in Phase 12."
-          />
+          {/* Recent Projects */}
+          <div className="rounded-lg border bg-card">
+            <div className="border-b px-4 py-3">
+              <p className="text-sm font-medium">Recent Projects</p>
+            </div>
+            {recentProjects.length === 0 ? (
+              <p className="p-6 text-center text-xs text-muted-foreground">
+                No active projects
+              </p>
+            ) : (
+              <ul className="divide-y">
+                {recentProjects.map((p) => (
+                  <li
+                    key={p.id}
+                    className="flex items-center justify-between px-4 py-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">{p.name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {p.projectNumber} · {p.clientName}
+                      </p>
+                    </div>
+                    <div className="ml-4 flex shrink-0 items-center gap-2">
+                      <span className="text-xs text-muted-foreground">
+                        {p._count.tasks} tasks
+                      </span>
+                      <Badge variant={statusVariant[p.status]}>
+                        {statusLabel[p.status]}
+                      </Badge>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {/* Pending Decisions */}
+          <div className="rounded-lg border bg-card">
+            <div className="border-b px-4 py-3">
+              <p className="text-sm font-medium">Pending Decisions</p>
+            </div>
+            {pendingDecisions.length === 0 ? (
+              <p className="p-6 text-center text-xs text-muted-foreground">
+                No open decisions
+              </p>
+            ) : (
+              <ul className="divide-y">
+                {pendingDecisions.map((d) => (
+                  <li key={d.id} className="px-4 py-3">
+                    <p className="truncate text-sm font-medium">{d.title}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {d.project.projectNumber} · {d.project.name}
+                      {d.dueDate && (
+                        <>
+                          {" · Due "}
+                          {new Date(d.dueDate).toLocaleDateString("en-GB", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          })}
+                        </>
+                      )}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
       </div>
     </>
